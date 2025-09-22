@@ -95,6 +95,8 @@
                     <img :src="coverImage" alt="메인"
                          class="absolute inset-0 h-full w-full object-cover object-center" loading="eager" />
                   </div>
+
+                  <!-- 우측/하단 4칸 -->
                   <div v-for="(img,i) in firstFour" :key="'p0-'+i"
                        class="relative overflow-hidden rounded-2xl">
                     <div class="w-full pb-[100%]"></div>
@@ -113,6 +115,7 @@
               </div>
             </transition>
 
+            <!-- 좌/우 네비(그리드에 근접) -->
             <button v-if="pageCount>1"
                     class="hidden md:grid place-items-center absolute -left-1 top-1/2 -translate-y-1/2
                            w-10 h-10 rounded-full bg-white/90 hover:bg-white shadow"
@@ -122,6 +125,7 @@
                            w-10 h-10 rounded-full bg-white/90 hover:bg-white shadow"
                     @click="nextPage" aria-label="Next">›</button>
 
+            <!-- 인디케이터: 바로 아래에 붙임 -->
             <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 flex gap-2">
               <button v-for="i in 2" :key="'dot-'+i" @click="goPage(i-1)"
                       class="h-2 w-10 rounded-full"
@@ -147,6 +151,7 @@
       <ul v-else class="space-y-8">
         <li v-for="t in offers" :key="t.roomTypeId" class="rounded-2xl border shadow-sm p-4 md:p-5">
           <div class="grid grid-cols-12 gap-4 md:gap-6">
+            <!-- 좌: 객실 이미지 -->
             <div class="col-span-12 md:col-span-5">
               <div class="relative h-48 md:h-56 rounded-xl overflow-hidden bg-neutral-100">
                 <img :src="safeImg(t.templateImageUrl)" class="w-full h-full object-cover" alt="">
@@ -156,6 +161,7 @@
               </div>
             </div>
 
+            <!-- 우: 설명/가격/버튼 -->
             <div class="col-span-12 md:col-span-7 flex flex-col">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -190,7 +196,7 @@
                           d="M12.1 20.3C7.14 15.78 4 12.94 4 9.5 4 7.5 5.5 6 7.5 6c1.54 0 3.04.99 3.57 2.36h1.87C13.46 6.99 14.96 6 16.5 6 18.5 6 20 7.5 20 9.5c0 3.44-3.14 6.28-8.1 10.8z"/>
                   </svg>
                 </button>
-                <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl">예약하기</button>
+                <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl" @click="goReservation(t)">예약하기</button>
               </div>
             </div>
           </div>
@@ -208,6 +214,7 @@ import { getHotelDetail } from '@/api/hotelApi'
 /* ✅ 위시리스트 + 인증 */
 import { ensureWishlistLoaded, isWished, toggleWishlist } from '@/api/wishlistApi'
 import { isLoggedIn } from '@/api/auth'
+import { createReservationHold } from '@/api/reservation'   // ✅ 추가
 
 // ===== 상태 =====
 const route   = useRoute()
@@ -256,7 +263,7 @@ const startingFromPerNight = computed(() => {
   return Math.floor(minTotal / nights.value)
 })
 
-// ===== 갤러리 데이터 구성 =====
+// ===== 갤러리 데이터 구성 (호텔별 시드로 12장 랜덤) =====
 function seedFromHotel(h) {
   const id = Number(h?.id ?? 777)
   let s = (id * 9301 + 49297) % 233280
@@ -277,7 +284,7 @@ const roomThumbsRaw = computed(() =>
 )
 const roomThumbs = computed(() => shuffleSeeded(roomThumbsRaw.value, seedFromHotel(hotel.value)))
 
-// Slide 1: 메인 + 4장, Slide 2: 8장
+// Slide 1: 메인 + 4장, Slide 2: 8장 (총 12장)
 function padN(arr, n) { const v = [...arr]; while (v.length < n) v.push(PLACEHOLDER); return v.slice(0, n) }
 const firstFour   = computed(() => padN(roomThumbs.value.slice(0, 4), 4))
 const secondEight = computed(() => padN(roomThumbs.value.slice(4, 12), 8))
@@ -346,7 +353,6 @@ async function refetch() {
     loading.value = false
   }
 }
-
 function diffDays(a, b) {
   if (!a || !b) return 0
   const d1 = new Date(a), d2 = new Date(b)
@@ -383,10 +389,71 @@ watch(() => route.query, () => {
 })
 
 // 최초 로드
-onMounted(() => {
+onMounted(() => { 
   ensureWishlistLoaded()   // ✅ 위시리스트 초기 로드
-  refetch()
-})
+  refetch() })
+// ✅ 예약 버튼 동작: Ready 단계를 건너뛰고 곧바로 /reservation
+async function goReservation(roomType) {
+  const checkIn  = ci.value
+  const checkOut = co.value
+  const guestsN  = guests.value
+  //const ratePlanId = 1 // TODO: 실제 요금제 연동 필요
+
+  if (!checkIn || !checkOut) {
+    alert('체크인/체크아웃 날짜를 선택하세요.')
+    return
+  }
+
+  try {
+    // ✅ 로그인한 사용자 정보 가져오기
+      let userId
+      try {
+     const me = await getMe()
+    userId = me.id
+   } catch (e) {
+    // 401 등일 때 로그인 유도
+     const redirect = encodeURIComponent(location.pathname + location.search)
+     router.push(`/login?redirect=${redirect}`)
+     return
+   }
+
+   // ratePlanId 우선순위: roomType.ratePlanId → 1(임시) + 경고
+   const ratePlanId = roomType.ratePlanId ?? 1
+  if (!roomType.ratePlanId) {
+     console.warn('ratePlanId가 roomType에 없어 임시로 1을 사용합니다. 운영 환경에선 반드시 실제 요금제 ID를 내려주세요.')
+   }
+
+    const { data } = await createReservationHold({
+      userId,
+      hotelId: Number(route.params.id),
+      roomTypeId: roomType.roomTypeId,
+      ratePlanId,
+      checkIn,
+      checkOut,
+      guests: guestsN,
+    })
+
+    router.push({
+      path: '/reservation',
+      query: {
+        hotelId: route.params.id,
+        roomTypeId: roomType.roomTypeId,
+        hotelName: hotel.value?.name || '',
+       roomTypeName: roomType.name || '',
+       ratePlanId,
+        checkIn,
+        checkOut,
+        guests: guestsN,
+        holdCode: data.holdCode,
+        expiresAt: data.expiresAt,
+        totalAmount: data.totalAmount
+      }
+    })
+  } catch (e) {
+    console.error(e)
+    alert(e?.response?.data?.message ?? '예약 실패')
+  }
+}
 </script>
 
 <style scoped>

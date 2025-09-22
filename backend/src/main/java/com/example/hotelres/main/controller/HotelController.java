@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.hotelres.main.model.Hotel;
-import com.example.hotelres.main.service.HotelPriceService;
 import com.example.hotelres.main.service.HotelQueryService;
 
 @RestController
@@ -20,7 +19,7 @@ import com.example.hotelres.main.service.HotelQueryService;
 public class HotelController {
 
     private final HotelQueryService hotelQueryService;
-    private final HotelPriceService hotelPriceService;
+
 
     @GetMapping("/search")
     public ResponseEntity<Page<Hotel>> search(
@@ -43,11 +42,6 @@ public class HotelController {
     @GetMapping(value = "/{id}", params = {"!checkIn","!checkOut","!guests"})
     public ResponseEntity<Hotel> getOne(@PathVariable("id") Long id) {
         return ResponseEntity.ok(hotelQueryService.getOne(id));
-    }
-
-    @GetMapping("/min-price")
-    public Map<Long, Integer> minPrice(@RequestParam List<Long> ids) {
-        return hotelPriceService.minPrices(new HashSet<>(ids));
     }
 
     private Sort toSort(String sort) {

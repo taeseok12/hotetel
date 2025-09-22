@@ -1,6 +1,5 @@
 package com.example.hotelres.user;
 
-
 // 이메일 인증 코드 저장/검증을 위한 컴포넌트
 
 import com.example.hotelres.auth.EmailCodeStore;
@@ -18,14 +17,13 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-
 /**
  * UserController
  * - 이메일 인증 (발송/검증)
  * - 로그인한 사용자의 비밀번호 변경
  */
 @RestController
-@RequestMapping("/api")  // 이 컨트롤러의 모든 API는 "/api" 경로 아래에 매핑됨
+@RequestMapping("/api") // 이 컨트롤러의 모든 API는 "/api" 경로 아래에 매핑됨
 @RequiredArgsConstructor // final 필드를 자동 생성자 주입
 public class UserController {
 
@@ -51,14 +49,14 @@ public class UserController {
         String email = body.get("email"); // JSON body에서 email 추출
         try {
             String code = emailService.generate6Digit(); // 6자리 숫자 코드 생성
-            emailCodeStore.save(email, code, 300);       // TTL 300초(5분) 동안 유효
+            emailCodeStore.save(email, code, 300); // TTL 300초(5분) 동안 유효
             emailService.sendVerificationCode(email, code); // 메일로 코드 발송
             return ResponseEntity.ok(Map.of("sent", true));
         } catch (Exception e) {
             // 예외 발생 시 500 응답
             return ResponseEntity.status(500)
                     .body(Map.of("error", e.getClass().getSimpleName(),
-                                 "message", e.getMessage()));
+                            "message", e.getMessage()));
         }
     }
 
@@ -77,11 +75,11 @@ public class UserController {
     /**
      * [PUT] /api/users/me/password
      * 입력: { "currentPassword": "현재비번", "newPassword": "새비번" }
-     * 동작: 
-     *   1) 로그인된 사용자의 loginId 가져오기
-     *   2) DB에서 해당 User 조회
-     *   3) 현재 비밀번호 검증
-     *   4) 새 비밀번호를 암호화해서 저장
+     * 동작:
+     * 1) 로그인된 사용자의 loginId 가져오기
+     * 2) DB에서 해당 User 조회
+     * 3) 현재 비밀번호 검증
+     * 4) 새 비밀번호를 암호화해서 저장
      */
     @PutMapping("/users/me/password")
     public ResponseEntity<?> changePassword(
@@ -98,7 +96,7 @@ public class UserController {
 
         // 요청 JSON에서 현재/새 비밀번호 추출
         String currentPassword = body.get("currentPassword");
-        String newPassword     = body.get("newPassword");
+        String newPassword = body.get("newPassword");
 
         // 1) 현재 비밀번호 검증
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
@@ -114,7 +112,7 @@ public class UserController {
         // 성공 응답
         return ResponseEntity.ok(Map.of("message", "비밀번호가 변경되었습니다."));
     }
-    
+
     /**
      * 내 이메일 변경 (이메일 인증코드 필요)
      * - 인증코드는 헤더 X-Verification-Code 또는 body.verificationCode 로 받음(둘 중 하나면 OK)
@@ -123,8 +121,7 @@ public class UserController {
     @PatchMapping("/users/me/email")
     public ResponseEntity<?> updateMyEmail(
             @AuthenticationPrincipal(expression = "username") String loginId,
-            @Valid @RequestBody UpdateEmailRequest req
-    ) {
+            @Valid @RequestBody UpdateEmailRequest req) {
         var u = userRepository.findByLoginId(loginId).orElseThrow();
 
         // 이미 사용 중인 이메일인지 확인

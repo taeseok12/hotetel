@@ -63,9 +63,19 @@ public class Coupon {
     @Column(nullable=false)
     private Boolean stackable = false; // 다른 쿠폰과의 중복 적용 허용 여부 (기본: 불가)
 
+    @Column(name = "valid_from")
     private LocalDate validFrom;  // 유효 시작일 (NULL = 시작 제한 없음)
+    
+    @Column(name = "valid_to")
     private LocalDate validTo;    // 유효 종료일 (NULL = 종료 제한 없음)
 
-    @Column(nullable=false, columnDefinition = "datetime default current_timestamp")
-    private LocalDateTime createdAt = LocalDateTime.now(); // 생성 시각. 애플리케이션에서 즉시 값 세팅
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now(); // ← 여전히 자유롭게 사용
+        }
+    }
 }

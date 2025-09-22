@@ -26,10 +26,10 @@ public class SupportTicketController {
   // 1) 내 티켓 목록 + 상태/검색어 필터
   @GetMapping("/tickets")
   public TicketsRes myTickets(Authentication auth,
-                              @RequestParam(defaultValue="0") int page,
-                              @RequestParam(defaultValue="10") int size,
-                              @RequestParam(required=false) String status,   // UPLOADED | ANSWERED
-                              @RequestParam(name="q", required=false) String keyword) {
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "10") int size,
+      @RequestParam(required = false) String status, // UPLOADED | ANSWERED
+      @RequestParam(name = "q", required = false) String keyword) {
     User me = currentUser.get(auth);
     SupportTicket.Status st = null;
     if (status != null && !status.isBlank()) {
@@ -70,7 +70,7 @@ public class SupportTicketController {
     User me = currentUser.get(auth);
     SupportTicket t = tickets.findById(id)
         .orElseThrow(() -> new NotFoundException("ticket not found"));
-    //if (!isOwnerOrAdmin(me, t)) throw new NotFoundException("ticket not found");
+    // if (!isOwnerOrAdmin(me, t)) throw new NotFoundException("ticket not found");
     return SupportDtos.TicketBrief.of(t);
   }
 
@@ -80,7 +80,7 @@ public class SupportTicketController {
     User me = currentUser.get(auth);
     SupportTicket t = tickets.findById(id)
         .orElseThrow(() -> new NotFoundException("ticket not found"));
-    //if (!isOwnerOrAdmin(me, t)) throw new NotFoundException("ticket not found");
+    // if (!isOwnerOrAdmin(me, t)) throw new NotFoundException("ticket not found");
 
     return msgs.findByTicketIdOrderByCreatedAtAsc(id).stream()
         .map(m -> new MessageRes(m.getId(), m.getSender().getId(), m.getContent(), m.getCreatedAt()))
@@ -93,7 +93,7 @@ public class SupportTicketController {
     User me = currentUser.get(auth);
     SupportTicket t = tickets.findById(id)
         .orElseThrow(() -> new NotFoundException("ticket not found"));
-    //if (!isOwnerOrAdmin(me, t)) throw new NotFoundException("ticket not found");
+    // if (!isOwnerOrAdmin(me, t)) throw new NotFoundException("ticket not found");
 
     SupportMessage m = new SupportMessage();
     m.setTicket(t);
@@ -102,13 +102,4 @@ public class SupportTicketController {
     m.setCreatedAt(LocalDateTime.now());
     msgs.save(m);
   }
-  /* 
-  private boolean isOwnerOrAdmin(User me, SupportTicket t) {
-    // 관리자 판별 로직은 프로젝트 권한체계에 맞춰 수정
-    
-    boolean admin = me.getRoles() != null && me.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equals(r.getName()));
-    return admin || t.getUser().getId().equals(me.getId());
-   
-  }
-  */
 }

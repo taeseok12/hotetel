@@ -20,18 +20,26 @@ public class HotelDetailsRepository {
 
     /* ---------- number helpers ---------- */
     private static Long nLong(Object v) {
-        if (v == null) return null;
-        if (v instanceof BigDecimal bd) return bd.longValue();
+        if (v == null)
+            return null;
+        if (v instanceof BigDecimal bd)
+            return bd.longValue();
         return ((Number) v).longValue();
     }
+
     private static Integer nInt(Object v) {
-        if (v == null) return null;
-        if (v instanceof BigDecimal bd) return bd.intValue();
+        if (v == null)
+            return null;
+        if (v instanceof BigDecimal bd)
+            return bd.intValue();
         return ((Number) v).intValue();
     }
+
     private static Double nDouble(Object v) {
-        if (v == null) return null;
-        if (v instanceof BigDecimal bd) return bd.doubleValue();
+        if (v == null)
+            return null;
+        if (v instanceof BigDecimal bd)
+            return bd.doubleValue();
         return ((Number) v).doubleValue();
     }
 
@@ -39,44 +47,44 @@ public class HotelDetailsRepository {
 
     // 호텔 기본
     private static final String HOTEL_SQL = """
-        SELECT h.id, h.name, h.region, h.address, h.rating, h.grade_level, h.cover_image_url
-        FROM hotels h
-        WHERE h.id = :id
-    """;
+                SELECT h.id, h.name, h.region, h.address, h.rating, h.grade_level, h.cover_image_url
+                FROM hotels h
+                WHERE h.id = :id
+            """;
 
     // 룸타입 오퍼(템플릿 이미지 포함) — ✅ 인원 조건(capacity) 추가
     private static final String ROOMTYPE_SQL = """
-        SELECT
-            rt.id                   AS room_type_id,
-            rt.name                 AS room_type_name,
-            rt.capacity             AS capacity,
-            rt.area_sqm             AS area_sqm,
-            MIN(bd.remaining_qty)   AS min_remaining,
-            SUM(bd.price)           AS price_sum,
-            DATEDIFF(:co, :ci)      AS nights,
-            tpl.image_url           AS template_image_url
-        FROM booking_day bd
-        JOIN room_types rt
-          ON rt.id = bd.room_type_id
-        LEFT JOIN room_type_templates tpl
-          ON tpl.code = rt.type_code
-        WHERE bd.hotel_id   = :hid
-          AND bd.stay_date >= :ci
-          AND bd.stay_date <  :co
-          AND bd.is_sellable = 1
-          AND rt.capacity >= :guests        -- ✅ 여기 추가
-        GROUP BY rt.id, rt.name, rt.capacity, rt.area_sqm, tpl.image_url
-        HAVING COUNT(*) = DATEDIFF(:co, :ci)
-           AND MIN(bd.remaining_qty) > 0
-        ORDER BY price_sum ASC, rt.capacity DESC, rt.name ASC
-    """;
+                SELECT
+                    rt.id                   AS room_type_id,
+                    rt.name                 AS room_type_name,
+                    rt.capacity             AS capacity,
+                    rt.area_sqm             AS area_sqm,
+                    MIN(bd.remaining_qty)   AS min_remaining,
+                    SUM(bd.price)           AS price_sum,
+                    DATEDIFF(:co, :ci)      AS nights,
+                    tpl.image_url           AS template_image_url
+                FROM booking_day bd
+                JOIN room_types rt
+                  ON rt.id = bd.room_type_id
+                LEFT JOIN room_type_templates tpl
+                  ON tpl.code = rt.type_code
+                WHERE bd.hotel_id   = :hid
+                  AND bd.stay_date >= :ci
+                  AND bd.stay_date <  :co
+                  AND bd.is_sellable = 1
+                  AND rt.capacity >= :guests        -- ✅ 여기 추가
+                GROUP BY rt.id, rt.name, rt.capacity, rt.area_sqm, tpl.image_url
+                HAVING COUNT(*) = DATEDIFF(:co, :ci)
+                   AND MIN(bd.remaining_qty) > 0
+                ORDER BY price_sum ASC, rt.capacity DESC, rt.name ASC
+            """;
 
     // 갤러리(공용 12장)
     private static final String DEFAULT_ROOM_PHOTOS_SQL = """
-        SELECT url, alt_text, sort_order
-        FROM default_room_photos
-        ORDER BY sort_order ASC, id ASC
-    """;
+                SELECT url, alt_text, sort_order
+                FROM default_room_photos
+                ORDER BY sort_order ASC, id ASC
+            """;
 
     /* ---------- main ---------- */
     // ✅ guests 파라미터 추가
@@ -85,7 +93,8 @@ public class HotelDetailsRepository {
         List<?> hotelRows = em.createNativeQuery(HOTEL_SQL)
                 .setParameter("id", hotelId)
                 .getResultList();
-        if (hotelRows.isEmpty()) return null;
+        if (hotelRows.isEmpty())
+            return null;
 
         Object[] hrow = (Object[]) hotelRows.get(0);
 
@@ -104,7 +113,7 @@ public class HotelDetailsRepository {
                 .setParameter("hid", hotelId)
                 .setParameter("ci", Date.valueOf(ci))
                 .setParameter("co", Date.valueOf(co))
-                .setParameter("guests", Math.max(1, guests))  // ✅ 최소 1 보정
+                .setParameter("guests", Math.max(1, guests)) // ✅ 최소 1 보정
                 .getResultList();
 
         List<HotelDetailsDto.RoomTypeOffer> types = new ArrayList<>(rows.size());
@@ -146,8 +155,9 @@ public class HotelDetailsRepository {
         dto.setAmenities(List.of());
         return dto;
     }
-	public boolean existsById(Long id) {
-		// TODO Auto-generated method stub
-		return false;
-	}
+
+    public boolean existsById(Long id) {
+        // TODO Auto-generated method stub
+        return false;
+    }
 }

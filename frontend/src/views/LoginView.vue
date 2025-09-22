@@ -17,11 +17,11 @@ async function onLogin() {
   loading.value = true;
   try {
     const { token } = await login({ loginId: loginId.value, password: password.value });
-    // login() 내부에서 토큰 저장과 프로필 로딩을 처리하므로 여기선 라우팅만
+    localStorage.setItem('token', token);
     router.push('/main');
   } catch (e) {
-    const err = e?.response?.data?.error || e?.message;
-    const attempts = e?.response?.data?.attempts ?? 0;
+    const err = e?.response?.data?.error;
+    const attempts = e?.response?.data?.attempts ?? 0; // 서버에서 온 실패 횟수
     const locked   = e?.response?.data?.locked ?? false;
 
     if (locked) {
@@ -108,8 +108,7 @@ async function onLogin() {
             <RouterLink class="link" to="/find-password">비밀번호 찾기</RouterLink>
           </div>
 
-          <!-- ✅ 변경: 버튼을 submit 으로 -->
-          <button class="btn primary" :disabled="loading" type="submit">
+          <button class="btn primary" :disabled="loading" @click="onLogin">
             <span v-if="!loading">로그인</span>
             <span v-else class="spinner" aria-label="진행중"></span>
           </button>

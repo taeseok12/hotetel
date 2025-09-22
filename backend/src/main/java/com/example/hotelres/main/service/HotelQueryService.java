@@ -1,10 +1,21 @@
 package com.example.hotelres.main.service;
 
 import lombok.RequiredArgsConstructor;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 
+import com.example.hotelres.main.entity.BookingDayEntity.Status;
 import com.example.hotelres.main.model.Hotel; // DTO
+import com.example.hotelres.main.repo.BookingDayQueryRepository;
 import com.example.hotelres.main.repo.HotelJpaRepository;
 import com.example.hotelres.main.repo.HotelSpecifications;
 
@@ -13,7 +24,9 @@ import com.example.hotelres.main.repo.HotelSpecifications;
 public class HotelQueryService {
 
     private final HotelJpaRepository repo;
-
+    
+    private final BookingDayQueryRepository bookingDayQueryRepository;
+    
     public Page<Hotel> search(
             String q,
             String region,
@@ -57,4 +70,30 @@ public class HotelQueryService {
     private Double toDouble(Number n) {
         return n == null ? null : n.doubleValue();
     }
+    
+    public Map<Long, Integer> getMinPricesByHotelIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return Collections.emptyMap();
+        var rows = bookingDayQueryRepository.findMinPriceByHotelIds(ids, LocalDate.now(), Status.OPEN);
+
+        Map<Long,Integer> out = new HashMap<>();
+        for (Object[] r : rows) {
+            out.put((Long) r[0], (Integer) r[1]); // price가 BigDecimal이면 타입만 바꾸세요.
+        }
+        return out;
+    }
+
+    public List<Map<String,Object>> getRecommended(int limit) {
+        var rows = bookingDayQueryRepository.findCheapestHotelIds(LocalDate.now(), Status.OPEN);
+        List<Map<String,Object>> resp = new ArrayList<>();
+        for (int i=0; i<rows.size() && i<limit; i++) {
+            Object[] r = rows.get(i);
+            Map<String,Object> m = new LinkedHashMap<>();
+            m.put("hotelId", (Long) r[0]);
+            m.put("minPrice", (Integer) r[1]);
+            resp.add(m);
+        }
+        return resp;
+    }
+
+   
 }

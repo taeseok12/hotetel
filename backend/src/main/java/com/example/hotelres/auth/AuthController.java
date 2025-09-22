@@ -1,4 +1,3 @@
-// src/main/java/com/example/hotelres/auth/AuthController.java
 package com.example.hotelres.auth;
 
 import com.example.hotelres.auth.dto.*;
@@ -40,9 +39,9 @@ public class AuthController {
     private ResponseCookie buildDevRefreshCookie(String value, long maxAgeSeconds) {
         return ResponseCookie.from("refreshToken", value)
                 .httpOnly(true)
-                .secure(false)       // HTTP 개발환경에서는 false
-                .sameSite("Lax")     // same-origin처럼 동작
-                .path("/api/auth")   // 프록시 기준 경로
+                .secure(false) // HTTP 개발환경에서는 false
+                .sameSite("Lax") // same-origin처럼 동작
+                .path("/api/auth") // 프록시 기준 경로
                 .maxAge(maxAgeSeconds)
                 .build();
     }
@@ -65,7 +64,8 @@ public class AuthController {
             @RequestHeader(value = "X-Verification-Code", required = false) String verificationHeader) {
 
         String code = (verificationCode != null && !verificationCode.isBlank())
-                ? verificationCode : verificationHeader;
+                ? verificationCode
+                : verificationHeader;
 
         if (code == null || !emailCodeStore.consume(req.getEmail(), code)) { // ✅ 최종 소모
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_OR_EXPIRED_CODE"));
@@ -79,6 +79,7 @@ public class AuthController {
     public ResponseEntity<?> login(@RequestBody LoginRequest req) {
         var userOpt = users.findByLoginId(req.getLoginId());
         if (userOpt.isEmpty()) {
+            // 존재하지 않는 계정 → 실패 횟수 정보 없음
             return ResponseEntity.status(401)
                     .body(Map.of("error", "INVALID_CREDENTIALS", "attempts", 0, "locked", false));
         }
@@ -88,7 +89,7 @@ public class AuthController {
         // 1️⃣ 잠금 상태 체크
         if (u.getStatus() == User.Status.LOCKED) {
             if (u.getLockedAt() != null &&
-                u.getLockedAt().plusHours(1).isBefore(java.time.LocalDateTime.now())) {
+                    u.getLockedAt().plusHours(1).isBefore(java.time.LocalDateTime.now())) {
                 // 잠금 해제
                 u.setStatus(User.Status.ACTIVE);
                 u.setFailedLoginAttempts(0);
@@ -103,28 +104,29 @@ public class AuthController {
 
         try {
             authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(req.getLoginId(), req.getPassword())
-            );
+                    new UsernamePasswordAuthenticationToken(req.getLoginId(), req.getPassword()));
 
             // 로그인 성공 → 실패 횟수 초기화
             u.setFailedLoginAttempts(0);
             u.setLockedAt(null);
             users.save(u);
 
-            String access  = jwt.generateAccess(u.getLoginId(), u.getRole().name());
+            String access = jwt.generateAccess(u.getLoginId(), u.getRole().name());
             String refresh = jwt.generateRefresh(u.getLoginId());
-
-            // ★ 개발용 쿠키 발급
-            var cookie = buildDevRefreshCookie(refresh, jwt.getRefreshExpMs()/1000);
+            var cookie = ResponseCookie.from("refreshToken", refresh)
+                    .httpOnly(true).secure(false)
+                    .sameSite("Lax").path("/api/auth")
+                    .maxAge(jwt.getRefreshExpMs() / 1000).build();
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.SET_COOKIE, cookie.toString())
                     .body(Map.of("token", access));
 
         } catch (AuthenticationException e) {
+            // 로그인 실패 → 실패 횟수 증가
             u.setFailedLoginAttempts(u.getFailedLoginAttempts() + 1);
             if (u.getFailedLoginAttempts() >= 5) {
-                u.setStatus(User.Status.LOCKED);
+                u.setStatus(User.Status.LOCKED); // 잠금
                 u.setLockedAt(java.time.LocalDateTime.now());
             }
             users.save(u);
@@ -134,39 +136,48 @@ public class AuthController {
                     .body(Map.of(
                             "error", "INVALID_CREDENTIALS",
                             "attempts", u.getFailedLoginAttempts(),
-                            "locked", locked
-                    ));
+                            "locked", locked));
         }
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<?> refresh(@CookieValue(name="refreshToken", required=false) String rt) {
-        if (rt == null) return ResponseEntity.status(401).body(Map.of("error","NO_REFRESH"));
+    public ResponseEntity<?> refresh(@CookieValue(name = "refreshToken", required = false) String rt) {
+        if (rt == null)
+            return ResponseEntity.status(401).body(Map.of("error", "NO_REFRESH"));
         try {
             var claims = jwt.parse(rt).getBody();
-            if (!"refresh".equals(claims.get("type"))) return ResponseEntity.status(401).build();
+            if (!"refresh".equals(claims.get("type")))
+                return ResponseEntity.status(401).build();
 
             var loginId = claims.getSubject();
             var u = users.findByLoginId(loginId).orElseThrow();
 
-            String newAccess  = jwt.generateAccess(u.getLoginId(), u.getRole().name());
+            String newAccess = jwt.generateAccess(u.getLoginId(), u.getRole().name());
             String newRefresh = jwt.generateRefresh(u.getLoginId());
 
-            // ★ 개발용 쿠키 재발급
-            var cookie = buildDevRefreshCookie(newRefresh, jwt.getRefreshExpMs()/1000);
+            var cookie = ResponseCookie.from("refreshToken", newRefresh)
+                    .httpOnly(true).secure(false) // prod: true
+                    .sameSite("Lax")
+                    .path("/api/auth")
+                    .maxAge(jwt.getRefreshExpMs() / 1000)
+                    .build();
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.SET_COOKIE, cookie.toString())
                     .body(Map.of("token", newAccess));
         } catch (JwtException e) {
-            return ResponseEntity.status(401).body(Map.of("error","INVALID_REFRESH"));
+            return ResponseEntity.status(401).body(Map.of("error", "INVALID_REFRESH"));
         }
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(){
-        // ★ 개발용 쿠키 즉시 만료
-        var cookie = buildDevRefreshCookie("", 0);
+    public ResponseEntity<?> logout() {
+        var cookie = ResponseCookie.from("refreshToken", "")
+                .httpOnly(true).secure(false) // prod: true
+                .sameSite("Lax")
+                .path("/api/auth")
+                .maxAge(0)
+                .build();
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .body(Map.of("success", true));
@@ -176,7 +187,8 @@ public class AuthController {
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest req) {
         boolean success = authService.resetPassword(req.getEmail(), req.getNewPassword());
-        if (success) return ResponseEntity.ok(Map.of("message", "Password reset"));
+        if (success)
+            return ResponseEntity.ok(Map.of("message", "Password reset"));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "User not found"));
     }
 }

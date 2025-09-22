@@ -22,13 +22,12 @@ public class HotelDetailsController {
     private final HotelDetailsRepository hotelDetailsRepository; // ✅ 존재 체크용 (필요시 주입)
 
     // ✅ checkIn, checkOut, guests 가 모두 있어야 매핑
-    @GetMapping(value = "/{id}", params = {"checkIn","checkOut","guests"})
+    @GetMapping(value = "/{id}", params = { "checkIn", "checkOut", "guests" })
     public HotelDetailsDto get(
             @PathVariable Long id,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
-            @RequestParam(defaultValue = "1") @Min(1) Integer guests
-    ) {
+            @RequestParam(defaultValue = "1") @Min(1) Integer guests) {
         log.info("[HotelDetails] id={}, checkIn={}, checkOut={}, guests={}", id, checkIn, checkOut, guests);
 
         if (!checkOut.isAfter(checkIn)) {

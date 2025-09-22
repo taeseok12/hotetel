@@ -3,7 +3,8 @@ import SignupView from '@/views/SignupView.vue'
 import LoginView from '@/views/LoginView.vue'
 import MainView from '@/views/MainView.vue'
 
-import FindPasswordView from '@/views/FindPasswordView.vue'
+import FindPasswordView from '@/views/FindPasswordView.vue' // 새 비밀번호 찾기
+// 목록 / 상세
 import SearchView from '@/views/SearchView.vue'
 import HotelDetailView from '@/views/HotelDetailView.vue'
 
@@ -12,9 +13,15 @@ import MyPage from '@/views/mypage/MyPage.vue'
 import Account from '@/views/mypage/Account.vue'
 import Coupons from '@/views/mypage/Coupons.vue'
 import History from '@/views/mypage/History.vue'
+import Payment from '@/views/mypage/Payment.vue'
 import Support from '@/views/mypage/Support.vue'
+import AddCard from '@/views/mypage/AddCard.vue'
 
-// 고객지원
+// --- reservation 관련 import 0917---
+import ReservationPage from '@/views/reservation/ReservationPage.vue'
+import PaymentSuccess from '@/views/reservation/PaymentSuccess.vue'
+import PaymentFail from '@/views/reservation/PaymentFail.vue'
+// 고객지원 하위 라우트
 import NoticeList from '@/views/support/NoticeList.vue'
 import NoticeDetail from '@/views/support/NoticeDetail.vue'
 import FaqList from '@/views/support/FaqList.vue'
@@ -42,7 +49,6 @@ const router = createRouter({
     { path: '/login',  component: LoginView,  meta: { public: true } },
     { path: '/signup', component: SignupView, meta: { public: true } },
     { path: '/find-password', component: FindPasswordView, meta: { public: true } },
-
     { path: '/search', name: 'search', component: SearchView, meta: { public: true } },
 
     {
@@ -67,9 +73,20 @@ const router = createRouter({
         { path: 'account', component: Account },
         { path: 'coupon', component: Coupons },
         { path: 'history', component: History },
+        { path: 'payment', component: Payment },
         { path: 'support', component: Support }
       ]
     },
+    // ✅ reservation 관련 라우트
+   { path: '/reservation', component: ReservationPage, meta: { requiresAuth: true } },
+   // ✅ Toss 콜백은 비로그인 상태일 수도 있으므로 requiresAuth 제거
+   { path: '/reservation/success', component: PaymentSuccess },
+   { path: '/reservation/fail',    component: PaymentFail },
+   // ✅ 과거 경로를 사용했을 때도 동작하도록 리다이렉트 유지
+   { path: '/reservation/payment-success', redirect: to => ({ path: '/reservation/success', query: to.query }) },
+   { path: '/reservation/payment-fail',    redirect: to => ({ path: '/reservation/fail',    query: to.query }) },
+
+    { path: '/mypage/add-card', component: AddCard, meta: { requiresAuth: true } },
 
     // 고객지원
     { path: '/support/notice', component: NoticeList, meta: { public: true } },
@@ -91,7 +108,7 @@ router.beforeEach((to, from, next) => {
   const hash = to.hash || window.location.hash
   const m = hash && hash.match(/token=([^&]+)/)
   const tokenFromHash = m ? decodeURIComponent(m[1]) : null
-  const tokenFromQuery = (to.query && to.query.token) || null
+  const tokenFromQuery = (to.query && to.query.token && to.query?.token) || null
 
   if (tokenFromHash || tokenFromQuery) {
     const token = tokenFromHash || tokenFromQuery

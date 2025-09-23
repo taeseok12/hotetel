@@ -213,8 +213,9 @@ import { getHotelDetail } from '@/api/hotelApi'
 
 /* ✅ 위시리스트 + 인증 */
 import { ensureWishlistLoaded, isWished, toggleWishlist } from '@/api/wishlistApi'
-import { isLoggedIn } from '@/api/auth'
+import { isLoggedIn, getMe } from '@/api/auth'
 import { createReservationHold } from '@/api/reservation'   // ✅ 추가
+
 
 // ===== 상태 =====
 const route   = useRoute()
